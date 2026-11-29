@@ -39,7 +39,7 @@ export function MyBookingsList() {
             >
               <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
-                <span className="sr-only sm:not-sr-only">Eksportuj do </span>CSV
+                <span className="sr-only sm:not-sr-only">Eksportuj do</span> CSV
               </span>
             </Button>
           </div>

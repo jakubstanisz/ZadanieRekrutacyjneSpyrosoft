@@ -4,30 +4,15 @@ import { CONTROL_CLASSES, Field } from '../ui/Field';
 import {
   MAX_CHARGING_HOURS,
   isValidTrip,
+  parseTrip,
   requiredChargingHours,
   requiredEnergyKwh,
-  type TripInputs,
+  type SmartDepartureValues,
 } from '../../utils/smartDeparture';
-
-export interface SmartDepartureValues {
-  departureTime: string;
-  distanceKm: string;
-  consumption: string;
-  chargerPowerKw: string;
-}
 
 interface SmartDepartureFormProps {
   values: SmartDepartureValues;
   onChange: (next: SmartDepartureValues) => void;
-}
-
-export function parseTrip(values: SmartDepartureValues): TripInputs {
-  const num = (raw: string) => Number(raw.replace(',', '.'));
-  return {
-    distanceKm: num(values.distanceKm),
-    consumptionKwhPer100Km: num(values.consumption),
-    chargerPowerKw: num(values.chargerPowerKw),
-  };
 }
 
 const plNumber = (value: number, digits = 1) =>

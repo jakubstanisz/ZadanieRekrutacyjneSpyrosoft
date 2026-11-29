@@ -233,4 +233,11 @@ class BookingControllerWebMvcTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Parameter Validation Failed"));
     }
+
+    @Test
+    void shouldReturnNotFoundInsteadOfServerErrorForUnknownPath() throws Exception {
+        mockMvc.perform(get("/favicon.ico"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Resource Not Found"));
+    }
 }

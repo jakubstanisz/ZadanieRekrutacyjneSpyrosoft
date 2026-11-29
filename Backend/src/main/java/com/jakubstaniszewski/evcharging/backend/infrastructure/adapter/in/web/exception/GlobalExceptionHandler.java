@@ -19,6 +19,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.net.URI;
 import java.time.Clock;
@@ -106,6 +107,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex) {
         return buildProblemDetail(HttpStatus.NOT_FOUND, "resource-not-found", "Resource Not Found", ex.getMessage());
+    }
+
+    /**
+     * Unknown paths (e.g. opening the API root or {@code /favicon.ico} in a browser) are a client
+     * error, not a server failure: answer 404 without logging an error stack trace.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ProblemDetail handleNoResource(NoResourceFoundException ex) {
+        return buildProblemDetail(
+                HttpStatus.NOT_FOUND,
+                "resource-not-found",
+                "Resource Not Found",
+                "No endpoint for /%s. Available API endpoints start with /api/".formatted(ex.getResourcePath())
+        );
     }
 
     @ExceptionHandler(BookingConflictException.class)

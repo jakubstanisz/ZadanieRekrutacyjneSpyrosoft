@@ -1,11 +1,12 @@
-##  Linki do wdrożonej aplikacji
-
-* **Frontend (Aplikacja):** [https://ev-carbon-charge-frontend.vercel.app](https://ev-carbon-charge-frontend.vercel.app)
-* **Backend (API):** [https://ev-charging-backend-q0hp.onrender.com]() 
 # EV Carbon Charge Optimizer
 
+## Linki do wdrożonej aplikacji
+
+* **Frontend (aplikacja):** [https://ev-carbon-charge-frontend.vercel.app](https://ev-carbon-charge-frontend.vercel.app)
+* **Backend (API):** [https://ev-charging-backend-q0hp.onrender.com/api/chargers](https://ev-charging-backend-q0hp.onrender.com/api/chargers) (przykładowy endpoint; wszystkie ścieżki API zaczynają się od `/api/`)
+
 Monorepo aplikacji webowej dla kierowców samochodów elektrycznych (zadanie rekrutacyjne **Codibly IT Academy**).  
-Backend umożliwia analizę prognozowanego miksu energetycznego Wielkiej Brytanii, wyznaczanie najczystszego okna ładowania oraz trwałe zarządzanie rezerwacjami ładowarek.
+Aplikacja umożliwia analizę prognozowanego miksu energetycznego Wielkiej Brytanii, wyznaczanie najczystszego okna ładowania oraz trwałe zarządzanie rezerwacjami ładowarek.
 
 ---
 
@@ -69,12 +70,25 @@ Zastosowane wzorce i zasady SOLID:
 7. **Ręczne mappery zamiast MapStruct**
    * Mappery (`PersistenceMapper`, `WebResponseMapper`) napisano ręcznie, aby zachować pełną kontrolę nad niezmiennikami Value Objects (`TimeRange`, `Booking.reconstitute`) oraz uniknąć narzutu procesorów adnotacji na Java 25.
 
+### Frontend
+
+8. **React 19 + TypeScript + Vite, stan serwera w TanStack Query**
+   * Każde zapytanie do API to osobny hook (`useEnergyMix`, `useChargingWindow`, `useMyBookings`…), dzięki czemu komponenty nie zawierają logiki HTTP. TanStack Query zapewnia cache, ponawianie i stany ładowania/błędu, a po utworzeniu lub anulowaniu rezerwacji unieważnia (`invalidateQueries`) listę rezerwacji i kalendarz wybranej ładowarki, więc UI zawsze pokazuje aktualny stan bazy.
+   * Błędy API (`ProblemDetail`) są mapowane w jednym miejscu (`apiClient.ts` → `ApiError`) na zrozumiałe polskie komunikaty, np. kolizja `409` w formularzu rezerwacji.
+9. **Design system „Grid Forecast” na tokenach CSS**
+   * Kolory zdefiniowane jako zmienne CSS w `index.css` i zmapowane w Tailwind, więc tryb jasny i ciemny to podmiana tokenów, a nie duplikowanie klas. Kontrasty sprawdzone pod WCAG AA w obu motywach.
+   * Typografia: Bricolage Grotesque (nagłówki i liczby), Instrument Sans (interfejs), JetBrains Mono (godziny, %, kW) — fonty hostowane lokalnie przez `@fontsource`.
+10. **Dostępność i animacje**
+    * Semantyczne regiony (`section` + `aria-labelledby`), widoczny `:focus-visible`, `radiogroup` dla wyboru ładowarki, zakładki z obsługą strzałek, tabela danych `sr-only` pod wykresem.
+    * Animacje (framer-motion, konfetti) respektują `prefers-reduced-motion`.
+
 ---
 
 ## Uruchomienie lokalne
 
 ### Wymagania
-* **Java 25**
+* **Java 25** (backend)
+* **Node.js 20+** i npm (frontend)
 * Baza PostgreSQL (np. Supabase — **Session pooler**, port `5432`)
 
 ### 1. Przygotowanie schematu w Supabase
@@ -105,6 +119,20 @@ cd Backend
 ```
 
 Przy pierwszym starcie na pustej bazie [`ChargerDataSeeder`](Backend/src/main/java/com/jakubstaniszewski/evcharging/backend/infrastructure/adapter/out/persistence/seed/ChargerDataSeeder.java) automatycznie utworzy **4 przykładowe ładowarki** (`Hub-Alpha 150kW`, `Hub-Beta 22kW`, `Hub-Gamma 350kW`, `Hub-Delta 50kW`).
+
+### 4. Frontend
+```bash
+cd Frontend
+npm install
+
+# Adres backendu i identyfikator użytkownika demo (wzór w .env.example)
+cp .env.example .env    # domyślnie VITE_API_BASE_URL=http://localhost:8080
+
+npm run dev     # aplikacja pod http://localhost:5173
+npm test        # testy (Vitest + Testing Library)
+npm run lint    # ESLint
+npm run build   # kontrola typów (tsc) i build produkcyjny
+```
 
 ---
 
@@ -233,7 +261,22 @@ Nagłówek: `X-User-Id: driver-1` → `204 No Content`.
 
 ---
 
-##  Autorskie funkcje
+## Dodatki (poza wymaganiami)
+
+* **Smart Departure & Eco-Savings** — planowanie ładowania pod godzinę wyjazdu i trasę, z szacunkiem zaoszczędzonego CO₂ i złotówek (opis niżej) oraz endpoint `GET /api/charging-window/smart`.
+* **Eksport rezerwacji do CSV** — zgodny z polskim Excelem (BOM, separator `;`) i zabezpieczony przed CSV injection (opis niżej).
+* **Tryb jasny i ciemny** — zapamiętywany w `localStorage`, domyślnie zgodny z ustawieniem systemu, bez „mignięcia” przy ładowaniu strony.
+* **Responsywny layout** — od 390 px (telefon) do szerokich ekranów.
+* **Dostępność (WCAG AA)** — kontrasty w obu motywach, pełna obsługa klawiaturą, etykiety formularzy, alternatywa tekstowa wykresu, `prefers-reduced-motion`.
+* **Własne zestawienia miksu** — wykres udziału czystej energii dla 3 dni, rozbicie na źródła per dzień, oznaczenie najczystszego dnia i niepełnych danych.
+* **Oś zajętości ładowarki** — wizualny kalendarz 24 h z zajętymi slotami wybranej ładowarki.
+* **„Zarezerwuj to okno”** — jedno kliknięcie przenosi rekomendowane okno do formularza rezerwacji.
+* **Mikrointerakcje** — płynne animacje kart i wyników (framer-motion), konfetti po udanej rezerwacji, powiadomienia toast.
+* **Branding** — własny favicon, tytuł strony i meta tagi Open Graph.
+
+---
+
+## Autorskie funkcje (Product Thinking)
 
 ### Smart Departure & Eco-Savings
 
@@ -274,7 +317,11 @@ To **szacunek, nie pomiar**: założenia są jawnie wypisane pod liczbami w inte
 
 ## Zakres testów i uzasadnienie
 
-Zestaw **37 testów automatycznych** koncentruje się na krytycznych regułach biznesowych, warunkach brzegowych oraz kontraktach integracyjnych (zamiast testowania trywialnych getterów/setterów):
+Strategia testów jest taka sama dla obu aplikacji: testujemy najpierw reguły biznesowe i miejsca, w których błąd byłby niewidoczny gołym okiem (obliczenia, granice czasu, kolizje, mapowanie błędów), a dopiero potem warstwę prezentacji. Nie testujemy trywialnych getterów/setterów ani wyglądu (snapshotów).
+
+### Backend (49 testów, JUnit 5 + Mockito + Spring test slices)
+
+Testy backendu koncentrują się na krytycznych regułach biznesowych, warunkach brzegowych oraz kontraktach integracyjnych (zamiast testowania trywialnych getterów/setterów):
 
 1. **Testy jednostkowe domeny (bez Springa, milisekundowe wykonanie):**
    * `TimeRangeTest` — styk przedziałów na granicy (`14:00` i `14:00` nie kolidują), częściowe nakładanie, pełne zawieranie, walidacja pełnych godzin przy dowolnej minucie startu.
@@ -283,7 +330,21 @@ Zestaw **37 testów automatycznych** koncentruje się na krytycznych regułach b
    * `ChargingWindowOptimizerTest` — przejście przez północ UTC, remis (wybór wcześniejszego okna), obsługa luk czasowych pomiędzy interwałami.
 2. **Testy warstwy aplikacji (Mockito + stały `Clock`):**
    * `BookingApplicationServiceTest` i `EnergyMixServiceTest` — weryfikacja orkiestracji (blokada pesymistyczna, brak zapisu przy konflikcie/walidacji, filtrowanie granicy dób UTC `23:30–00:00`).
+   * `ChargingWindowServiceTest` — Smart Departure: okno zawsze kończy się przed odjazdem (także przez północ), czystsze sloty po terminie są ignorowane, zaokrąglanie do slotów 30-min, walidacja terminu (przeszłość, za blisko, > 48 h) i `503` przy braku danych.
 3. **Testy integracyjne i warstwowe:**
    * `CarbonIntensityApiClientTest` (`@RestClientTest` + `MockRestServiceServer`) — deserializacja formatu `yyyy-MM-dd'T'HH:mm'Z'`, pusta odpowiedź, błąd `5xx` oraz timeout (`SocketTimeoutException` → `ExternalEnergyDataUnavailableException`).
-   * `BookingControllerWebMvcTest` (`@WebMvcTest`) — walidacja `@Valid`, brak `X-User-Id` (`400`), konflikt (`409`), brak uprawnień (`403`), niedostępność API (`503`) i format `ProblemDetail`.
+   * `BookingControllerWebMvcTest` (`@WebMvcTest`) — walidacja `@Valid`, brak `X-User-Id` (`400`), konflikt (`409`), brak uprawnień (`403`), niedostępność API (`503`), kontrakt `GET /api/charging-window/smart`, `404` (zamiast `500`) dla nieistniejących ścieżek i format `ProblemDetail`.
    * `BookingPersistenceAdapterTest` (`@DataJpaTest` na H2 w trybie `PostgreSQL`) — weryfikacja zapytania JPQL o nakładanie przedziałów, niezależność różnych ładowarek i sortowanie wyników.
+
+### Frontend (25 testów, Vitest + React Testing Library, `npm test`)
+
+Testy frontendu sprawdzają zachowanie widoczne dla użytkownika (role, etykiety, teksty), a warstwa HTTP jest mockowana na poziomie modułów `api/*`, więc testy nie zależą od backendu ani sieci:
+
+1. **Czysta logika (największe ryzyko cichego błędu):**
+   * `smartDeparture.test.ts` — kWh z dystansu i zużycia, zaokrąglanie czasu ładowania w górę, wybór „dziś/jutro” dla godziny odjazdu, oszczędności skalowane udziałem czystej energii.
+   * `csvUtils.test.ts` — BOM, separator `;`, escapowanie (`;`, `,`, `"`), ochrona przed CSV injection, format dat.
+2. **Kluczowe przepływy w komponentach:**
+   * `CreateBookingForm.test.tsx` — blokada rezerwacji w przeszłości bez wywołania API, poprawny payload (`koniec = start + czas trwania`), zrozumiały komunikat przy kolizji `409`.
+   * `ChargingWindowOptimizer.test.tsx` — wynik (start, koniec, % czystej energii), ponowne zapytanie po zmianie czasu ładowania, przekazanie okna do rezerwacji, tryb Smart Departure (3 h dla 150 km / 15 kWh / 11 kW, blokada powyżej 6 h).
+   * `MyBookingsList.test.tsx` — anulowanie wybranej rezerwacji, eksport CSV nieaktywny przy pustej liście.
+   * `EnergyMixSection.test.tsx` — trzy dni, wyróżnienie najczystszego dnia, oznaczenie niepełnych danych, czytelny błąd z ponowieniem przy niedostępnym API.

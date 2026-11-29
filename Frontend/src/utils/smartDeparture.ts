@@ -15,6 +15,24 @@ export interface TripInputs {
   chargerPowerKw: number;
 }
 
+/** Raw form values (strings, as typed by the user). */
+export interface SmartDepartureValues {
+  departureTime: string;
+  distanceKm: string;
+  consumption: string;
+  chargerPowerKw: string;
+}
+
+/** Parses form strings into numbers; accepts both "." and "," as decimal separator. */
+export function parseTrip(values: SmartDepartureValues): TripInputs {
+  const num = (raw: string) => Number(raw.replace(',', '.'));
+  return {
+    distanceKm: num(values.distanceKm),
+    consumptionKwhPer100Km: num(values.consumption),
+    chargerPowerKw: num(values.chargerPowerKw),
+  };
+}
+
 export function isValidTrip({ distanceKm, consumptionKwhPer100Km, chargerPowerKw }: TripInputs): boolean {
   return (
     Number.isFinite(distanceKm) &&

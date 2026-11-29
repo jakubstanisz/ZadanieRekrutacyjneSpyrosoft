@@ -11,15 +11,17 @@ import {
   MAX_CHARGING_HOURS,
   isValidTrip,
   nextDepartureIso,
+  parseTrip,
   requiredChargingHours,
   requiredEnergyKwh,
+  type SmartDepartureValues,
 } from '../../utils/smartDeparture';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert, Skeleton } from '../ui/Feedback';
 import { EcoSavingsPanel } from './EcoSavingsPanel';
-import { SmartDepartureForm, parseTrip, type SmartDepartureValues } from './SmartDepartureForm';
+import { SmartDepartureForm } from './SmartDepartureForm';
 
 interface ChargingWindowOptimizerProps {
   onApplyWindowToBooking: (startIso: string, durationHours: number) => void;
