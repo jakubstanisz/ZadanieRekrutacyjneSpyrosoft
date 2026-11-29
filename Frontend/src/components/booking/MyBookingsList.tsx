@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { CalendarCheck2, MapPin, Trash2 } from 'lucide-react';
+import { CalendarCheck2, FileSpreadsheet, MapPin, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api/apiClient';
 import { useCancelBookingMutation, useMyBookings } from '../../hooks/useBookings';
+import { exportBookingsToCsv } from '../../utils/csvUtils';
 import { formatLocalDateTime } from '../../utils/dateUtils';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
@@ -22,7 +23,27 @@ export function MyBookingsList() {
         icon={<CalendarCheck2 className="h-5 w-5" />}
         title="Moje rezerwacje"
         subtitle="Aktywne rezerwacje przypisane do Twojego konta."
-        action={bookings ? <Badge variant="neutral">{bookings.length} szt.</Badge> : null}
+        action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {bookings ? <Badge variant="neutral">{bookings.length} szt.</Badge> : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => bookings && exportBookingsToCsv(bookings)}
+              disabled={!bookings || bookings.length === 0}
+              title={
+                bookings && bookings.length > 0
+                  ? 'Pobierz rezerwacje jako plik CSV (Excel, Arkusze Google)'
+                  : 'Brak rezerwacji do wyeksportowania'
+              }
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                <span className="sr-only sm:not-sr-only">Eksportuj do </span>CSV
+              </span>
+            </Button>
+          </div>
+        }
       />
 
       {isPending ? (

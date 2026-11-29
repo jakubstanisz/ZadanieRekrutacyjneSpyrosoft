@@ -260,6 +260,18 @@ To **szacunek, nie pomiar**: założenia są jawnie wypisane pod liczbami w inte
 * **Uczciwość wobec użytkownika.** Liczby są oznaczone jako szacunek, a ich założenia są widoczne. Nie obiecujemy dokładności, której nie mamy, a zaufanie do produktu rośnie.
 * **Przykład myślenia produktowego.** Funkcja łączy analizę danych (prognoza miksu energetycznego), logikę domenową (optymalizator okna z ograniczeniem deadline) i realne życie kierowcy (godzina wyjazdu, trasa, auto) w jednym, spójnym przepływie. Backend dostał niewielkie, dobrze przetestowane rozszerzenie (ten sam optymalizator, nowy port wejściowy), a cała reszta pomysłu żyje w warstwie prezentacji.
 
+### Eksport rezerwacji do CSV
+
+**Co robi.** W sekcji „Moje rezerwacje” przycisk **Eksportuj do CSV** pobiera wszystkie aktywne rezerwacje użytkownika jako plik `rezerwacje-RRRR-MM-DD.csv` rozdzielany **średnikiem** (domyślny separator listy w polskim Excelu, zdefiniowany jako stała `DELIMITER`), z kolumnami: `ID Rezerwacji`, `Ładowarka`, `Lokalizacja`, `Data i godzina startu`, `Data i godzina zakończenia`, `Czas trwania (h)`. Plik powstaje w całości w przeglądarce (`Blob` + `URL.createObjectURL`), bez dodatkowego obciążenia backendu. Gdy lista jest pusta, przycisk jest nieaktywny.
+
+**Detale techniczne** (`Frontend/src/utils/csvUtils.ts`):
+* plik zaczyna się od znaku **BOM (`\uFEFF`)**, dzięki czemu MS Excel poprawnie odczytuje UTF-8 i polskie znaki (ą, ę, ł, ż…),
+* wartości są escapowane zgodnie z RFC 4180: pola ze średnikiem, przecinkiem, cudzysłowem lub znakiem nowej linii trafiają w cudzysłowy, a wewnętrzne cudzysłowy są podwajane,
+* ochrona przed **CSV injection**: wartości zaczynające się od `=`, `+`, `-` lub `@` dostają prefiks `'`, więc arkusz nie wykona ich jako formuły,
+* daty w czasie lokalnym w formacie `dd.MM.yyyy HH:mm` (`date-fns`), końce linii `CRLF`.
+
+**Uzasadnienie biznesowe.** W kontekście B2B, np. firmy zarządzającej flotą aut elektrycznych, rezerwacje to nie tylko terminy, ale też dane do rozliczeń. Eksport do CSV ułatwia kierowcom flotowym i działom administracji integrację danych z systemami księgowymi oraz raportowanie kosztów i zużycia w arkuszach kalkulacyjnych (Excel, Arkusze Google) bez ręcznego przepisywania. Kodowanie z BOM zapewnia zgodność z MS Excel „od pierwszego kliknięcia”, a escapowanie i ochrona przed formułami sprawiają, że plik można bezpiecznie przekazać dalej. To mała funkcja, która zamienia dashboard w narzędzie wpięte w codzienne procesy firmy.
+
 ## Zakres testów i uzasadnienie
 
 Zestaw **37 testów automatycznych** koncentruje się na krytycznych regułach biznesowych, warunkach brzegowych oraz kontraktach integracyjnych (zamiast testowania trywialnych getterów/setterów):
