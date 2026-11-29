@@ -1,3 +1,5 @@
+🇵🇱 **Polski** | 🇬🇧 [English](README_EN.md)
+
 # EV Carbon Charge Optimizer
 
 ## Linki do wdrożonej aplikacji
