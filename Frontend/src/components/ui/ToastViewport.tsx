@@ -1,61 +1,60 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { useToast, type ToastVariant } from '../../context/ToastContext';
+import { Button } from './Button';
 
-const STYLES: Record<ToastVariant, string> = {
-  success:
-    'border-emerald-200 bg-white text-slate-900 dark:border-emerald-800/80 dark:bg-slate-900 dark:text-slate-100',
-  error:
-    'border-rose-200 bg-white text-slate-900 dark:border-rose-800/80 dark:bg-slate-900 dark:text-slate-100',
-  info: 'border-sky-200 bg-white text-slate-900 dark:border-sky-800/80 dark:bg-slate-900 dark:text-slate-100',
+const ACCENT: Record<ToastVariant, string> = {
+  success: 'text-volt-ink',
+  error: 'text-danger',
+  info: 'text-info',
 };
 
 function ToastIcon({ variant }: { variant: ToastVariant }) {
-  if (variant === 'success') {
-    return <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />;
-  }
-  if (variant === 'error') {
-    return <AlertCircle className="h-5 w-5 shrink-0 text-rose-500" />;
-  }
-  return <Info className="h-5 w-5 shrink-0 text-sky-500" />;
+  const common = `h-5 w-5 shrink-0 ${ACCENT[variant]}`;
+  if (variant === 'success') return <CheckCircle2 className={common} aria-hidden="true" />;
+  if (variant === 'error') return <AlertCircle className={common} aria-hidden="true" />;
+  return <Info className={common} aria-hidden="true" />;
 }
 
 export function ToastViewport() {
   const { toasts, dismissToast } = useToast();
-
-  if (toasts.length === 0) {
-    return null;
-  }
 
   return (
     <div
       aria-live="polite"
       className="pointer-events-none fixed bottom-4 right-4 z-50 flex w-[calc(100%-2rem)] max-w-sm flex-col gap-2.5 sm:bottom-6 sm:right-6"
     >
-      {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          role="status"
-          className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-4 shadow-lg ring-1 ring-black/5 dark:ring-white/5 ${STYLES[toast.variant]}`}
-        >
-          <ToastIcon variant={toast.variant} />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{toast.title}</p>
-            {toast.description ? (
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                {toast.description}
-              </p>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => dismissToast(toast.id)}
-            aria-label="Zamknij powiadomienie"
-            className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+      <AnimatePresence initial={false}>
+        {toasts.map((toast) => (
+          <motion.div
+            key={toast.id}
+            layout
+            role="status"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 8, transition: { duration: 0.15 } }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-auto flex items-start gap-3 rounded-panel border border-line-strong bg-surface p-4 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)]"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      ))}
+            <ToastIcon variant={toast.variant} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-ink">{toast.title}</p>
+              {toast.description ? (
+                <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{toast.description}</p>
+              ) : null}
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => dismissToast(toast.id)}
+              aria-label="Zamknij powiadomienie"
+              className="-mr-2 -mt-2 h-8 w-8"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

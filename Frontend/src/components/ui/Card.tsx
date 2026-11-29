@@ -3,12 +3,15 @@ import type { ReactNode } from 'react';
 interface CardProps {
   children: ReactNode;
   className?: string;
+  /** id of the heading that names this region (set by CardHeader's `id`). */
+  labelledBy?: string;
 }
 
-export function Card({ children, className = '' }: CardProps) {
+export function Card({ children, className = '', labelledBy }: CardProps) {
   return (
     <section
-      className={`rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm transition-colors dark:border-slate-800 dark:bg-slate-900/90 sm:p-6 ${className}`}
+      aria-labelledby={labelledBy}
+      className={`rounded-panel border border-line bg-surface p-5 shadow-panel sm:p-7 ${className}`}
     >
       {children}
     </section>
@@ -16,31 +19,61 @@ export function Card({ children, className = '' }: CardProps) {
 }
 
 interface CardHeaderProps {
+  id?: string;
   title: string;
   subtitle?: string;
   action?: ReactNode;
   icon?: ReactNode;
 }
 
-export function CardHeader({ title, subtitle, action, icon }: CardHeaderProps) {
+export function CardHeader({ id, title, subtitle, action, icon }: CardHeaderProps) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
-        {icon ? (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/80 dark:text-emerald-400">
-            {icon}
-          </div>
-        ) : null}
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-            {title}
-          </h2>
-          {subtitle ? (
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2
+          id={id}
+          className="display flex items-center gap-2.5 text-xl font-semibold leading-tight text-ink"
+        >
+          {icon ? (
+            <span className="text-volt-ink" aria-hidden="true">
+              {icon}
+            </span>
           ) : null}
-        </div>
+          {title}
+        </h2>
+        {subtitle ? <p className="mt-1.5 max-w-[62ch] text-sm text-muted">{subtitle}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
+    </div>
+  );
+}
+
+/** Lightweight divider-separated block inside a Card; replaces nested bordered cards. */
+export function Subsection({
+  title,
+  icon,
+  aside,
+  children,
+}: {
+  title: string;
+  icon?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="border-t border-line pt-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+          {icon ? (
+            <span className="text-volt-ink" aria-hidden="true">
+              {icon}
+            </span>
+          ) : null}
+          {title}
+        </h3>
+        {aside ? <span className="text-xs text-muted">{aside}</span> : null}
+      </div>
+      {children}
     </div>
   );
 }

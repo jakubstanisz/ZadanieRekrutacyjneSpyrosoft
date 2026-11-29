@@ -1,128 +1,314 @@
-import { useState } from 'react';
-import { ArrowRight, BatteryCharging, Clock, Sparkles } from 'lucide-react';
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { format, isValid, parseISO } from 'date-fns';
+import { pl } from 'date-fns/locale';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { ApiError } from '../../api/apiClient';
+import type { ChargingWindowResponse } from '../../api/types';
 import { useChargingWindow } from '../../hooks/useChargingWindow';
-import { formatLocalDateTime } from '../../utils/dateUtils';
+import { useSmartChargingWindow } from '../../hooks/useSmartChargingWindow';
+import {
+  MAX_CHARGING_HOURS,
+  isValidTrip,
+  nextDepartureIso,
+  requiredChargingHours,
+  requiredEnergyKwh,
+} from '../../utils/smartDeparture';
 import { Badge } from '../ui/Badge';
+import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert, Skeleton } from '../ui/Feedback';
+import { EcoSavingsPanel } from './EcoSavingsPanel';
+import { SmartDepartureForm, parseTrip, type SmartDepartureValues } from './SmartDepartureForm';
 
 interface ChargingWindowOptimizerProps {
   onApplyWindowToBooking: (startIso: string, durationHours: number) => void;
 }
 
-export function ChargingWindowOptimizer({ onApplyWindowToBooking }: ChargingWindowOptimizerProps) {
-  const [hours, setHours] = useState<number>(3);
-  const { data, isPending, isError, error, refetch } = useChargingWindow(hours);
+type Mode = 'hours' | 'trip';
 
-  const errorMessage =
-    error instanceof ApiError
-      ? error.detail
-      : 'Nie udało się wyznaczyć optymalnego okna ładowania.';
+const MODES: Array<{ id: Mode; label: string }> = [
+  { id: 'hours', label: 'Wybierz godziny' },
+  { id: 'trip', label: 'Zaplanuj pod wyjazd' },
+];
+
+const HOURS = [1, 2, 3, 4, 5, 6];
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+const DEFAULT_TRIP: SmartDepartureValues = {
+  departureTime: '07:00',
+  distanceKm: '150',
+  consumption: '15',
+  chargerPowerKw: '11',
+};
+
+function hoursLabel(hours: number): string {
+  return `${hours} ${hours === 1 ? 'godzina' : hours <= 4 ? 'godziny' : 'godzin'}`;
+}
+
+function splitDateTime(iso: string): { time: string; day: string } {
+  const parsed = parseISO(iso);
+  if (!isValid(parsed)) {
+    return { time: iso, day: '' };
+  }
+  return { time: format(parsed, 'HH:mm'), day: format(parsed, 'EEE, dd MMM', { locale: pl }) };
+}
+
+function WindowResult({
+  data,
+  durationHours,
+  departureIso,
+  onReserve,
+}: {
+  data: ChargingWindowResponse;
+  durationHours: number;
+  departureIso?: string | null;
+  onReserve: (startIso: string, durationHours: number) => void;
+}) {
+  const start = splitDateTime(data.startTime);
+  const end = splitDateTime(data.endTime);
+  const departure = departureIso ? splitDateTime(departureIso) : null;
 
   return (
-    <Card className="flex h-full flex-col justify-between">
-      <div>
-        <CardHeader
-          icon={<Sparkles className="h-5 w-5" />}
-          title="Najlepsze okno ładowania"
-          subtitle="Ciągły przedział w prognozie na jutro i pojutrze (może przechodzić przez północ)"
-        />
-
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-          <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="charging-hours-slider" className="text-sm font-medium text-slate-700 dark:text-slate-300">
-              Czas ładowania
-            </label>
-            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-100 px-2.5 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              <Clock className="h-3.5 w-3.5" />
-              {hours} {hours === 1 ? 'godzina' : hours <= 4 ? 'godziny' : 'godzin'}
-            </span>
+    <div className="flex h-full flex-col justify-between gap-6">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={`${data.startTime}-${data.endTime}`}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6, transition: { duration: 0.12 } }}
+          transition={{ duration: 0.28, ease: EASE }}
+          className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-end"
+        >
+          <div>
+            <p className="sr-only">
+              Rekomendowane okno: od {start.day} {start.time} do {end.day} {end.time}.
+            </p>
+            <div
+              className="display flex flex-wrap items-baseline gap-x-3 text-[2.75rem] font-bold leading-none text-ink sm:text-6xl"
+              aria-hidden="true"
+            >
+              <span className="num">{start.time}</span>
+              <span className="text-muted">→</span>
+              <span className="num">{end.time}</span>
+            </div>
+            <p className="mt-3 text-sm text-muted" aria-hidden="true">
+              <span className="capitalize">{start.day}</span>
+              {start.day !== end.day ? (
+                <>
+                  {' '}
+                  → <span className="capitalize">{end.day}</span>
+                </>
+              ) : null}
+            </p>
+            {departure ? (
+              <p className="mt-1 text-sm text-muted">
+                Odjazd: <span className="num text-ink">{departure.time}</span>{' '}
+                <span className="capitalize">({departure.day})</span>
+              </p>
+            ) : null}
           </div>
 
-          <input
-            id="charging-hours-slider"
-            type="range"
-            min={1}
-            max={6}
-            step={1}
-            value={hours}
-            onChange={(event) => setHours(Number(event.target.value))}
-            className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-200 accent-emerald-600 dark:bg-slate-800 dark:accent-emerald-500"
-          />
+          <div className="sm:text-right">
+            <p className="text-[13px] text-muted">Średni udział czystej energii</p>
+            <p className="num text-4xl font-bold leading-tight text-volt-ink">
+              {data.cleanEnergyPercentage.toFixed(1)}%
+            </p>
+          </div>
+        </motion.div>
+      </AnimatePresence>
 
-          <div className="mt-1.5 flex justify-between text-[11px] font-medium text-slate-400">
-            {[1, 2, 3, 4, 5, 6].map((step) => (
-              <button
-                key={step}
-                type="button"
-                onClick={() => setHours(step)}
-                className={`rounded px-1.5 py-0.5 transition ${
-                  hours === step
-                    ? 'bg-emerald-500/15 font-bold text-emerald-600 dark:text-emerald-400'
-                    : 'hover:text-slate-600 dark:hover:text-slate-200'
-                }`}
+      <Button
+        variant="primary"
+        onClick={() => onReserve(data.startTime, durationHours)}
+        className="w-full sm:w-auto sm:self-start"
+      >
+        Zarezerwuj to okno
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
+export function ChargingWindowOptimizer({ onApplyWindowToBooking }: ChargingWindowOptimizerProps) {
+  const [mode, setMode] = useState<Mode>('hours');
+  const [hours, setHours] = useState<number>(3);
+  const [tripValues, setTripValues] = useState<SmartDepartureValues>(DEFAULT_TRIP);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const isTrip = mode === 'trip';
+
+  // Mode 1: user-chosen duration.
+  const manual = useChargingWindow(hours, !isTrip);
+
+  // Mode 2: duration derived from the trip, window must end before departure.
+  const trip = parseTrip(tripValues);
+  const tripValid = isValidTrip(trip);
+  const neededHours = tripValid ? requiredChargingHours(trip) : null;
+  const energyKwh = tripValid ? requiredEnergyKwh(trip) : null;
+  const smartHours = neededHours !== null && neededHours <= MAX_CHARGING_HOURS ? neededHours : null;
+  // Computed from `now` once per input change, so the query key stays stable between renders.
+  const departureIso = useMemo(
+    () => (smartHours !== null ? nextDepartureIso(tripValues.departureTime, smartHours) : null),
+    [smartHours, tripValues.departureTime],
+  );
+  const smart = useSmartChargingWindow(isTrip ? smartHours : null, isTrip ? departureIso : null);
+
+  const active = isTrip ? smart : manual;
+  const data = active.data;
+  const waiting = isTrip ? smart.isLoading : manual.isPending;
+  const durationHours = isTrip ? (smartHours ?? 0) : hours;
+
+  const errorMessage =
+    active.error instanceof ApiError
+      ? active.error.detail
+      : 'Nie udało się wyznaczyć optymalnego okna ładowania.';
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+      return;
+    }
+    event.preventDefault();
+    const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + MODES.length) % MODES.length;
+    setMode(MODES[next].id);
+    tabRefs.current[next]?.focus();
+  };
+
+  return (
+    <Card labelledBy="window-heading" className="lg:p-9">
+      <CardHeader
+        id="window-heading"
+        icon={<Sparkles className="h-5 w-5" />}
+        title="Najlepsze okno ładowania"
+        subtitle={
+          isTrip
+            ? 'Podaj godzinę odjazdu i trasę. Wyliczymy potrzebny czas ładowania i znajdziemy najczystsze okno, które skończy się przed wyjazdem.'
+            : 'Ciągły przedział z najwyższym udziałem czystej energii w prognozie na jutro i pojutrze. Może przechodzić przez północ.'
+        }
+        action={data?.partialData ? <Badge variant="grid">Prognoza częściowa</Badge> : null}
+      />
+
+      <div
+        role="tablist"
+        aria-label="Sposób planowania ładowania"
+        className="mb-8 inline-grid grid-cols-2 gap-1 rounded-control border border-line-strong bg-surface-2 p-1"
+      >
+        {MODES.map((item, index) => {
+          const selected = item.id === mode;
+          return (
+            <button
+              key={item.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`window-tab-${item.id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls="window-panel"
+              tabIndex={selected ? 0 : -1}
+              onClick={() => setMode(item.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`h-10 rounded-[4px] px-4 text-sm font-semibold transition-colors ${
+                selected ? 'bg-volt text-volt-on' : 'text-muted hover:text-ink'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        id="window-panel"
+        role="tabpanel"
+        aria-labelledby={`window-tab-${mode}`}
+        className="grid gap-8 lg:grid-cols-12 lg:gap-12"
+      >
+        <div className={isTrip ? 'lg:col-span-5' : 'lg:col-span-4'}>
+          {isTrip ? (
+            <SmartDepartureForm values={tripValues} onChange={setTripValues} />
+          ) : (
+            <>
+              <div className="mb-1 flex items-baseline justify-between gap-3">
+                <label htmlFor="charging-hours-slider" className="text-sm font-medium text-ink">
+                  Czas ładowania
+                </label>
+                <span className="num text-sm font-semibold text-volt-ink" aria-hidden="true">
+                  {hoursLabel(hours)}
+                </span>
+              </div>
+
+              <input
+                id="charging-hours-slider"
+                type="range"
+                min={1}
+                max={6}
+                step={1}
+                value={hours}
+                aria-valuetext={hoursLabel(hours)}
+                onChange={(event) => setHours(Number(event.target.value))}
+                className="w-full"
+              />
+
+              <div
+                role="group"
+                aria-label="Szybki wybór czasu ładowania"
+                className="mt-2 grid grid-cols-6 gap-1.5"
               >
-                {step}h
-              </button>
-            ))}
-          </div>
+                {HOURS.map((step) => {
+                  const selected = hours === step;
+                  return (
+                    <button
+                      key={step}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setHours(step)}
+                      className={`num h-10 rounded-control border text-[13px] font-semibold transition-colors ${
+                        selected
+                          ? 'border-volt-ink bg-volt text-volt-on'
+                          : 'border-line-strong text-muted hover:bg-surface-2 hover:text-ink'
+                      }`}
+                    >
+                      {step}h
+                    </button>
+                  );
+                })}
+              </div>
+
+              <p className="mt-4 text-xs text-muted">Czas lokalny przeglądarki. Dane prognozy w UTC.</p>
+            </>
+          )}
         </div>
 
-        <div className="mt-4">
-          {isPending ? (
-            <Skeleton className="h-40 w-full" />
-          ) : isError ? (
+        <div className={isTrip ? 'lg:col-span-7' : 'lg:col-span-8'} aria-live="polite" aria-atomic="true">
+          {isTrip && smartHours === null ? (
+            <p className="rounded-panel border border-dashed border-line-strong px-4 py-10 text-center text-sm text-muted">
+              {tripValid
+                ? 'Skróć dystans lub zwiększ moc ładowarki, aby zmieścić się w limicie 6 godzin.'
+                : 'Wypełnij formularz, a pokażemy najczystsze okno przed odjazdem.'}
+            </p>
+          ) : waiting ? (
+            <Skeleton className="h-44 w-full" />
+          ) : active.isError ? (
             <ErrorAlert
               title="Nie udało się wyliczyć okna"
               message={errorMessage}
-              onRetry={() => void refetch()}
+              onRetry={() => void active.refetch()}
             />
           ) : data ? (
-            <div className="rounded-xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-teal-50/60 p-4 dark:border-emerald-800/70 dark:from-emerald-950/50 dark:to-teal-950/30">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  <BatteryCharging className="h-4 w-4" />
-                  Rekomendowany termin
-                </span>
-                {data.partialData ? <Badge variant="amber">Prognoza częściowa</Badge> : null}
-              </div>
-
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <div className="rounded-lg bg-white/80 p-2.5 dark:bg-slate-900/70">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Start</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {formatLocalDateTime(data.startTime)}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-white/80 p-2.5 dark:bg-slate-900/70">
-                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Koniec</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {formatLocalDateTime(data.endTime)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between border-t border-emerald-200/70 pt-3 dark:border-emerald-800/50">
-                <span className="text-xs text-slate-600 dark:text-slate-300">Średni udział czystej energii</span>
-                <span className="text-xl font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-                  {data.cleanEnergyPercentage.toFixed(1)}%
-                </span>
-              </div>
-            </div>
+            <WindowResult
+              data={data}
+              durationHours={durationHours}
+              departureIso={isTrip ? departureIso : null}
+              onReserve={onApplyWindowToBooking}
+            />
           ) : null}
         </div>
       </div>
 
-      {data ? (
-        <button
-          type="button"
-          onClick={() => onApplyWindowToBooking(data.startTime, hours)}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-[0.99] dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-        >
-          Zarezerwuj to okno
-          <ArrowRight className="h-4 w-4" />
-        </button>
+      {isTrip && data && energyKwh !== null && smartHours !== null ? (
+        <EcoSavingsPanel energyKwh={energyKwh} cleanEnergyPercentage={data.cleanEnergyPercentage} />
       ) : null}
     </Card>
   );

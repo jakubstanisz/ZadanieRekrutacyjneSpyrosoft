@@ -1,6 +1,7 @@
-import { Leaf, RefreshCw } from 'lucide-react';
+import { RefreshCw, Leaf } from 'lucide-react';
 import { ApiError } from '../../api/apiClient';
 import { useEnergyMix } from '../../hooks/useEnergyMix';
+import { Button } from '../ui/Button';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert, Skeleton } from '../ui/Feedback';
 import { DayMixSummaryCard } from './DayMixSummaryCard';
@@ -15,32 +16,29 @@ export function EnergyMixSection() {
       : 'Nie udało się pobrać danych o miksie energetycznym Wielkiej Brytanii.';
 
   return (
-    <Card>
+    <Card labelledBy="mix-heading">
       <CardHeader
+        id="mix-heading"
         icon={<Leaf className="h-5 w-5" />}
         title="Miks energetyczny Wielkiej Brytanii"
-        subtitle="Średni udział czystej energii (wiatr, słońce, atom, biomasa, woda) w ciągu najbliższych 3 dni"
+        subtitle="Średni udział czystej energii (wiatr, słońce, atom, biomasa, woda) w ciągu najbliższych 3 dni."
         action={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
             Odśwież
-          </button>
+          </Button>
         }
       />
 
       {isPending ? (
-        <div className="space-y-4">
-          <Skeleton className="h-64 w-full" />
-          <div className="grid gap-3 md:grid-cols-3">
-            <Skeleton className="h-36" />
-            <Skeleton className="h-36" />
-            <Skeleton className="h-36" />
-          </div>
+        <div className="space-y-5">
+          <Skeleton className="h-60 w-full" />
+          <Skeleton className="h-40 w-full" />
         </div>
       ) : isError ? (
         <ErrorAlert
@@ -49,9 +47,9 @@ export function EnergyMixSection() {
           onRetry={() => void refetch()}
         />
       ) : data ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <EnergyMixChart days={data.days} cleanestDate={data.cleanestDate} />
-          <div className="grid gap-3 md:grid-cols-3">
+          <ul className="grid divide-y divide-line overflow-hidden rounded-panel border border-line md:grid-cols-3 md:divide-x md:divide-y-0">
             {data.days.map((day) => (
               <DayMixSummaryCard
                 key={day.date}
@@ -59,7 +57,7 @@ export function EnergyMixSection() {
                 isCleanest={data.cleanestDate === day.date}
               />
             ))}
-          </div>
+          </ul>
         </div>
       ) : null}
     </Card>

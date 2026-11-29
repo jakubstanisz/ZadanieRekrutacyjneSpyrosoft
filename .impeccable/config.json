@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "instrument sans",
+        "createdAt": "2026-11-29T20:39:51.774Z",
+        "reason": "user confirmed: Instrument Sans is a deliberate base UI font, balanced with Bricolage Grotesque and JetBrains Mono"
+      }
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { AlertCircle, CalendarPlus, Loader2 } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { ApiError } from '../../api/apiClient';
 import type { Charger } from '../../api/types';
 import { useCreateBookingMutation } from '../../hooks/useBookings';
@@ -9,6 +9,8 @@ import {
   formatLocalDateTime,
   toLocalInputValue,
 } from '../../utils/dateUtils';
+import { Button } from '../ui/Button';
+import { CONTROL_CLASSES, Field } from '../ui/Field';
 
 export interface PrefilledWindow {
   startTime: string;
@@ -95,28 +97,14 @@ export function CreateBookingForm({
   const displayedError = clientError || serverError;
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/50"
-    >
-      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-        <CalendarPlus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-        Nowa rezerwacja
-      </h3>
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="sm:col-span-1">
-          <label
-            htmlFor="booking-charger"
-            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
-          >
-            Ładowarka
-          </label>
+    <form onSubmit={handleSubmit} noValidate={false}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id="booking-charger" label="Ładowarka" className="sm:col-span-2">
           <select
             id="booking-charger"
             value={selectedChargerId ?? ''}
             onChange={(event) => onSelectCharger(event.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className={CONTROL_CLASSES}
           >
             {chargers.map((charger) => (
               <option key={charger.id} value={charger.id}>
@@ -124,15 +112,9 @@ export function CreateBookingForm({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
 
-        <div className="sm:col-span-1">
-          <label
-            htmlFor="booking-start"
-            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
-          >
-            Data i godzina rozpoczęcia
-          </label>
+        <Field id="booking-start" label="Data i godzina rozpoczęcia">
           <input
             id="booking-start"
             type="datetime-local"
@@ -142,22 +124,18 @@ export function CreateBookingForm({
               setClientError(null);
             }}
             required
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            aria-invalid={displayedError ? true : undefined}
+            aria-describedby={displayedError ? 'booking-error' : undefined}
+            className={`${CONTROL_CLASSES} num`}
           />
-        </div>
+        </Field>
 
-        <div className="sm:col-span-1">
-          <label
-            htmlFor="booking-duration"
-            className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400"
-          >
-            Czas trwania (1–6 h)
-          </label>
+        <Field id="booking-duration" label="Czas trwania (1–6 h)">
           <select
             id="booking-duration"
             value={durationHours}
             onChange={(event) => setDurationHours(Number(event.target.value))}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            className={CONTROL_CLASSES}
           >
             {[1, 2, 3, 4, 5, 6].map((h) => (
               <option key={h} value={h}>
@@ -165,42 +143,39 @@ export function CreateBookingForm({
               </option>
             ))}
           </select>
-        </div>
+        </Field>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-[13px] text-muted">
           Koniec ładowania:{' '}
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
+          <span className="num font-semibold text-ink">
             {computedEndIso ? formatLocalDateTime(computedEndIso) : '—'}
           </span>
         </p>
 
-        <button
+        <Button
           type="submit"
-          disabled={mutation.isPending || !selectedChargerId}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+          variant="primary"
+          loading={mutation.isPending}
+          disabled={!selectedChargerId}
         >
-          {mutation.isPending ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Rezerwowanie...
-            </>
-          ) : (
-            'Zarezerwuj termin'
-          )}
-        </button>
+          {mutation.isPending ? 'Rezerwowanie…' : 'Zarezerwuj termin'}
+        </Button>
       </div>
 
-      {displayedError ? (
-        <div
-          role="alert"
-          className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/60 dark:text-rose-200"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
-          <span>{displayedError}</span>
-        </div>
-      ) : null}
+      <div aria-live="assertive">
+        {displayedError ? (
+          <div
+            id="booking-error"
+            role="alert"
+            className="mt-4 flex items-start gap-2 rounded-control border border-danger/50 bg-danger/10 px-3 py-2.5 text-sm text-ink"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden="true" />
+            <span>{displayedError}</span>
+          </div>
+        ) : null}
+      </div>
     </form>
   );
 }

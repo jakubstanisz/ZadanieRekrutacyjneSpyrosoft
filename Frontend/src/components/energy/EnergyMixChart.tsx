@@ -1,12 +1,10 @@
 import {
   Bar,
   BarChart,
-  CartesianGrid,
   Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
-  YAxis,
 } from 'recharts';
 import type { DailyEnergyMix } from '../../api/types';
 import { formatUtcDayLabel } from '../../utils/dateUtils';
@@ -48,24 +46,24 @@ function EnergyChartTooltip({ active, payload }: CustomTooltipProps) {
     .slice(0, 6);
 
   return (
-    <div className="min-w-[210px] rounded-xl border border-slate-200 bg-white/95 p-3 text-xs shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95">
-      <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
-        <span className="font-semibold text-slate-900 dark:text-slate-100">{item.label}</span>
+    <div className="min-w-[210px] rounded-panel border border-line-strong bg-surface p-3.5 text-xs shadow-[0_10px_30px_-12px_rgb(0_0_0/0.45)]">
+      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-line pb-2">
+        <span className="font-semibold text-ink">{item.label}</span>
         {item.isCleanest ? (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+          <span className="rounded-control border border-volt-ink/40 bg-volt/15 px-1.5 py-0.5 text-[10px] font-bold text-volt-ink">
             Najczystszy
           </span>
         ) : null}
       </div>
-      <div className="mb-2 flex items-center justify-between font-semibold text-emerald-600 dark:text-emerald-400">
-        <span>Czysta energia:</span>
-        <span>{item.cleanEnergy.toFixed(1)}%</span>
+      <div className="mb-2.5 flex items-baseline justify-between text-sm font-semibold text-volt-ink">
+        <span>Czysta energia</span>
+        <span className="num">{item.cleanEnergy.toFixed(1)}%</span>
       </div>
       <div className="space-y-1">
         {topFuels.map(([fuel, perc]) => (
-          <div key={fuel} className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+          <div key={fuel} className="flex items-baseline justify-between text-muted">
             <span>{FUEL_LABELS[fuel] ?? fuel}</span>
-            <span className="font-medium tabular-nums">{perc.toFixed(1)}%</span>
+            <span className="num text-ink">{perc.toFixed(1)}%</span>
           </div>
         ))}
       </div>
@@ -92,43 +90,69 @@ export function EnergyMixChart({ days, cleanestDate }: EnergyMixChartProps) {
     };
   });
 
+  const summary = data
+    .map((d) => `${d.label}: ${d.cleanEnergy.toFixed(1)}% czystej energii${d.isCleanest ? ' (najczystszy dzień)' : ''}`)
+    .join('; ');
+
   return (
-    <div className="h-64 w-full sm:h-72">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 10, right: 12, left: -12, bottom: 4 }} barCategoryGap="24%">
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" vertical={false} />
-          <XAxis
-            dataKey="label"
-            tick={{ fill: '#64748b', fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            domain={[0, 100]}
-            unit="%"
-            tick={{ fill: '#64748b', fontSize: 12 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip content={<EnergyChartTooltip />} cursor={{ fill: 'rgba(16, 185, 129, 0.08)' }} />
-          <Bar dataKey="cleanEnergy" name="Czysta energia" stackId="mix" radius={[6, 6, 0, 0]}>
-            {data.map((entry) => (
-              <Cell
-                key={entry.date}
-                fill={entry.isCleanest ? '#10b981' : '#34d399'}
-                fillOpacity={entry.isCleanest ? 1 : 0.72}
-              />
-            ))}
-          </Bar>
-          <Bar
-            dataKey="fossilAndOther"
-            name="Pozostałe źródła"
-            stackId="mix"
-            fill="rgba(148, 163, 184, 0.32)"
-            radius={[6, 6, 0, 0]}
-          />
-        </BarChart>
-      </ResponsiveContainer>
+    <div>
+      <div
+        className="h-56 w-full sm:h-64"
+        role="img"
+        aria-label={`Wykres słupkowy udziału czystej energii. ${summary}.`}
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barCategoryGap="32%">
+            <XAxis
+              dataKey="label"
+              tick={{ className: 'fill-muted', fontSize: 13 }}
+              axisLine={{ className: 'stroke-line-strong' }}
+              tickLine={false}
+              tickMargin={10}
+            />
+            <Tooltip
+              content={<EnergyChartTooltip />}
+              cursor={{ className: 'fill-volt/10' }}
+              isAnimationActive={false}
+            />
+            <Bar dataKey="cleanEnergy" name="Czysta energia" stackId="mix" radius={[0, 0, 0, 0]}>
+              {data.map((entry) => (
+                <Cell
+                  key={entry.date}
+                  className={entry.isCleanest ? 'fill-volt-ink' : 'fill-volt-ink/70'}
+                />
+              ))}
+            </Bar>
+            <Bar
+              dataKey="fossilAndOther"
+              name="Pozostałe źródła"
+              stackId="mix"
+              className="fill-line"
+              radius={[4, 4, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <table className="sr-only">
+        <caption>Udział czystej energii w kolejnych dniach</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dzień</th>
+            <th scope="col">Czysta energia</th>
+            <th scope="col">Pozostałe źródła</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((d) => (
+            <tr key={d.date}>
+              <th scope="row">{d.label}</th>
+              <td>{d.cleanEnergy.toFixed(1)}%</td>
+              <td>{d.fossilAndOther.toFixed(1)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

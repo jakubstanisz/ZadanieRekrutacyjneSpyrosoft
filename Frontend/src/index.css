@@ -1,10 +1,196 @@
+@import '@fontsource-variable/bricolage-grotesque/opsz.css';
+@import '@fontsource-variable/instrument-sans/index.css';
+@import '@fontsource-variable/jetbrains-mono/index.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------ */
+/* Design tokens: "Grid Forecast". RGB channels so Tailwind can add alpha. */
+/* ------------------------------------------------------------------ */
+:root {
+  color-scheme: light;
+  --bg: 243 242 236;
+  --surface: 255 255 255;
+  --surface-2: 234 233 225;
+  --line: 214 212 200;
+  --line-strong: 128 134 126;
+  --ink: 13 19 17;
+  --muted: 86 98 92;
+  --volt: 196 245 42;
+  --volt-ink: 61 106 0;
+  --volt-on: 13 19 17;
+  --grid: 163 95 0;
+  --grid-fill: 242 169 59;
+  --danger: 180 35 24;
+  --info: 31 95 173;
+  --shadow-panel: 0 1px 0 rgb(13 19 17 / 0.04), 0 6px 18px -8px rgb(13 19 17 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: 10 14 13;
+  --surface: 17 23 21;
+  --surface-2: 24 32 29;
+  --line: 37 48 44;
+  --line-strong: 92 112 104;
+  --ink: 233 240 235;
+  --muted: 148 164 156;
+  --volt: 196 245 42;
+  --volt-ink: 196 245 42;
+  --volt-on: 10 14 13;
+  --grid: 242 169 59;
+  --grid-fill: 242 169 59;
+  --danger: 255 122 107;
+  --info: 140 194 255;
+  --shadow-panel: none;
+}
+
 @layer base {
+  html {
+    background-color: rgb(var(--bg));
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-      sans-serif;
+    background-color: rgb(var(--bg));
+    color: rgb(var(--ink));
+    font-family: 'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    font-feature-settings: 'ss01' 1;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* Visible keyboard focus everywhere; mouse clicks stay quiet. */
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--volt-ink));
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  ::selection {
+    background-color: rgb(var(--volt));
+    color: rgb(var(--volt-on));
+  }
+
+  input,
+  select,
+  textarea {
+    caret-color: rgb(var(--volt-ink));
+  }
+
+  /* Themed scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgb(var(--line-strong));
+    border-radius: 6px;
+    border: 2px solid rgb(var(--bg));
+  }
+
+  /* Native date-time picker icon follows the theme */
+  .dark input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(0.85);
+  }
+
+  /* Range slider */
+  input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type='range']::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgb(var(--line-strong));
+  }
+  input[type='range']::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: rgb(var(--line-strong));
+  }
+  input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 22px;
+    width: 22px;
+    margin-top: -9px;
+    border-radius: 6px;
+    background: rgb(var(--volt));
+    border: 2px solid rgb(var(--bg));
+    box-shadow: 0 0 0 1px rgb(var(--volt-ink));
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  input[type='range']::-moz-range-thumb {
+    height: 18px;
+    width: 18px;
+    border-radius: 6px;
+    background: rgb(var(--volt));
+    border: 2px solid rgb(var(--bg));
+    box-shadow: 0 0 0 1px rgb(var(--volt-ink));
+  }
+  input[type='range']:active::-webkit-slider-thumb {
+    transform: scale(1.1);
+  }
+}
+
+@layer utilities {
+  .num {
+    font-family: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  .display {
+    font-family: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', ui-sans-serif, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    rgb(var(--surface-2)) 0%,
+    rgb(var(--line) / 0.7) 50%,
+    rgb(var(--surface-2)) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
   }
 }

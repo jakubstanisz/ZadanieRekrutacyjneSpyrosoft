@@ -8,3 +8,11 @@ export function fetchEnergyMix(days = 3): Promise<EnergyMixResponse> {
 export function fetchBestChargingWindow(hours: number): Promise<ChargingWindowResponse> {
   return apiRequest<ChargingWindowResponse>(`/api/charging-window?hours=${hours}`);
 }
+
+export function fetchSmartChargingWindow(
+  hours: number,
+  deadlineIso: string,
+): Promise<ChargingWindowResponse> {
+  const params = new URLSearchParams({ hours: String(hours), deadline: deadlineIso });
+  return apiRequest<ChargingWindowResponse>(`/api/charging-window/smart?${params.toString()}`);
+}

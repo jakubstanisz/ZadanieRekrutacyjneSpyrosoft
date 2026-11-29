@@ -1,3 +1,7 @@
+##  Linki do wdrożonej aplikacji
+
+* **Frontend (Aplikacja):** [https://ev-carbon-charge-frontend.vercel.app](https://ev-carbon-charge-frontend.vercel.app)
+* **Backend (API):** [https://ev-charging-backend-q0hp.onrender.com]() 
 # EV Carbon Charge Optimizer
 
 Monorepo aplikacji webowej dla kierowców samochodów elektrycznych (zadanie rekrutacyjne **Codibly IT Academy**).  
@@ -154,6 +158,14 @@ Wszystkie błędy zwracane są w standardzie **RFC 9457 (`ProblemDetail`)**:
 }
 ```
 
+### 2a. Najlepsze okno ładowania przed odjazdem (Smart Departure)
+`GET /api/charging-window/smart?hours=3&deadline=2026-12-01T07:00:00Z`
+
+* `hours` — wymagany czas ładowania, `1–6`,
+* `deadline` — najpóźniejszy koniec okna (ISO-8601, UTC), zwykle godzina odjazdu kierowcy.
+
+Okno jest szukane od najbliższego pełnego slotu 30-minutowego do `deadline` (deadline zaokrąglany w dół do granicy slotu) tym samym optymalizatorem co `/api/charging-window`. Odpowiedź ma ten sam kształt co w punkcie 2. Błędy: `400` (deadline w przeszłości, za blisko dla żądanego czasu ładowania albo dalej niż 48 h), `503` (brak ciągłych danych prognozy).
+
 ### 3. Lista ładowarek
 `GET /api/chargers`
 
@@ -220,6 +232,33 @@ Nagłówek: `X-User-Id: driver-1` → `200 OK` (lista obiektów `BookingResponse
 Nagłówek: `X-User-Id: driver-1` → `204 No Content`.
 
 ---
+
+##  Autorskie funkcje
+
+### Smart Departure & Eco-Savings
+
+**Co robi.** Zamiast pytać kierowcę „na ile godzin chcesz ładować?”, aplikacja pyta o to, co naprawdę wie: *o której wyjeżdżam, ile kilometrów mam do przejechania, ile pali moje auto i jaką mocą ładuję*. Na tej podstawie kalkulator:
+
+1. wylicza zapotrzebowanie na energię: `kWh = dystans × zużycie / 100`,
+2. przelicza je na czas ładowania: `godziny = ⌈kWh / moc ładowarki⌉` (zaokrąglenie w górę do pełnych godzin, limit 1–6 h zgodny z regułami rezerwacji; przy większej potrzebie użytkownik dostaje jasny komunikat, co zmienić),
+3. wywołuje `GET /api/charging-window/smart`, które znajduje **najczystsze okno kończące się najpóźniej o godzinie odjazdu**,
+4. jednym kliknięciem przenosi okno do formularza rezerwacji.
+
+Przykład: 150 km × 15 kWh/100 km = 22,5 kWh; przy ładowarce 11 kW to 3 h ładowania. Wynik pokazuje m.in. okno `03:00 → 06:00` dla odjazdu o 07:00.
+
+**Panel „Twoje korzyści ekologiczne”.** Abstrakcyjny wynik („okno ma 74% czystej energii”) zamieniamy na dwie liczby, które każdy rozumie: **ile kilogramów CO₂ mniej** i **ile złotych taniej**. Szacunek jest skalowany udziałem czystej energii w wybranym oknie, więc czystsze okno daje wyższą wartość:
+
+* CO₂: `kWh × (400 − 50) g × udział czystej energii`, gdzie 400 g/kWh to przybliżona średnia sieci UK, a 50 g/kWh to czyste źródła,
+* koszt: `kWh × (1,50 − 0,80) zł × udział czystej energii`, przy założonej taryfie dynamicznej (szczyt 1,50 zł/kWh, czysta energia 0,80 zł/kWh).
+
+To **szacunek, nie pomiar**: założenia są jawnie wypisane pod liczbami w interfejsie i jako nazwane stałe w `Frontend/src/utils/smartDeparture.ts`. Wartości zmienia się w jednym miejscu.
+
+**Uzasadnienie biznesowe.** Dashboard z wykresami miksu energetycznego odpowiada na pytanie „co się dzieje w sieci?”, ale kierowca pyta o coś innego: „co mam zrobić dziś wieczorem?”. Ta funkcja domyka lukę między danymi a decyzją:
+
+* **Z danych do działania.** Użytkownik nie musi interpretować procentów ani zgadywać czasu ładowania. Podaje swój plan dnia, a dostaje gotową rekomendację i rezerwację.
+* **Namacalna wartość.** 75% czystej energii to dla większości ludzi abstrakcja. „5,8 kg CO₂ mniej i 11,69 zł taniej” to powód, żeby przesunąć ładowanie o kilka godzin. Tłumaczenie metryk na korzyści jest tym, co zamienia raport w narzędzie.
+* **Uczciwość wobec użytkownika.** Liczby są oznaczone jako szacunek, a ich założenia są widoczne. Nie obiecujemy dokładności, której nie mamy, a zaufanie do produktu rośnie.
+* **Przykład myślenia produktowego.** Funkcja łączy analizę danych (prognoza miksu energetycznego), logikę domenową (optymalizator okna z ograniczeniem deadline) i realne życie kierowcy (godzina wyjazdu, trasa, auto) w jednym, spójnym przepływie. Backend dostał niewielkie, dobrze przetestowane rozszerzenie (ten sam optymalizator, nowy port wejściowy), a cała reszta pomysłu żyje w warstwie prezentacji.
 
 ## Zakres testów i uzasadnienie
 

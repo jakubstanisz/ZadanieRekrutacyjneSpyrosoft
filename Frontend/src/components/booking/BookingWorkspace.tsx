@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { PlugZap } from 'lucide-react';
+import { CalendarDays, CalendarPlus, PlugZap } from 'lucide-react';
 import { ApiError } from '../../api/apiClient';
 import { useChargers } from '../../hooks/useChargers';
 import { useChargerSchedule } from '../../hooks/useChargerSchedule';
-import { Card, CardHeader } from '../ui/Card';
+import { Card, CardHeader, Subsection } from '../ui/Card';
 import { ErrorAlert, Skeleton } from '../ui/Feedback';
 import { ChargerSelector } from './ChargerSelector';
 import { ChargerTimeline } from './ChargerTimeline';
@@ -30,11 +30,12 @@ export function BookingWorkspace({ prefilledWindow }: BookingWorkspaceProps) {
     error instanceof ApiError ? error.detail : 'Nie udało się pobrać listy stacji ładowania.';
 
   return (
-    <Card>
+    <Card labelledBy="booking-heading">
       <CardHeader
+        id="booking-heading"
         icon={<PlugZap className="h-5 w-5" />}
         title="Rezerwacja ładowarki"
-        subtitle="Wybierz stację, sprawdź zajęte sloty w kalendarzu i zarezerwuj termin na 1–6 pełnych godzin"
+        subtitle="Wybierz stację, sprawdź zajęte sloty i zarezerwuj termin na 1–6 pełnych godzin."
       />
 
       {isPending ? (
@@ -53,30 +54,32 @@ export function BookingWorkspace({ prefilledWindow }: BookingWorkspaceProps) {
           onRetry={() => void refetch()}
         />
       ) : chargers && chargers.length > 0 ? (
-        <div className="space-y-5">
+        <div className="space-y-6">
           <ChargerSelector
             chargers={chargers}
             selectedChargerId={selectedChargerId}
             onSelectCharger={setSelectedChargerId}
           />
 
-          <ChargerTimeline
-            chargerName={selectedCharger?.name}
-            slots={scheduleQuery.data ?? []}
-            isLoading={scheduleQuery.isPending}
-          />
+          <Subsection
+            title={`Zajęte terminy${selectedCharger ? ` · ${selectedCharger.name}` : ''}`}
+            icon={<CalendarDays className="h-4 w-4" />}
+            aside="Oś doby 00:00–24:00, czas lokalny"
+          >
+            <ChargerTimeline slots={scheduleQuery.data ?? []} isLoading={scheduleQuery.isPending} />
+          </Subsection>
 
-          <CreateBookingForm
-            chargers={chargers}
-            selectedChargerId={selectedChargerId}
-            onSelectCharger={setSelectedChargerId}
-            prefilledWindow={prefilledWindow}
-          />
+          <Subsection title="Nowa rezerwacja" icon={<CalendarPlus className="h-4 w-4" />}>
+            <CreateBookingForm
+              chargers={chargers}
+              selectedChargerId={selectedChargerId}
+              onSelectCharger={setSelectedChargerId}
+              prefilledWindow={prefilledWindow}
+            />
+          </Subsection>
         </div>
       ) : (
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Brak skonfigurowanych stacji ładowania w systemie.
-        </p>
+        <p className="text-sm text-muted">Brak skonfigurowanych stacji ładowania w systemie.</p>
       )}
     </Card>
   );

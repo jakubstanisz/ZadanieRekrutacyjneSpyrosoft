@@ -2,10 +2,12 @@ package com.jakubstaniszewski.evcharging.backend.infrastructure.adapter.in.web.c
 
 import com.jakubstaniszewski.evcharging.backend.application.dto.BookingResult;
 import com.jakubstaniszewski.evcharging.backend.application.dto.ChargerBookedSlotResult;
+import com.jakubstaniszewski.evcharging.backend.application.dto.ChargingWindowResult;
 import com.jakubstaniszewski.evcharging.backend.application.exception.ExternalEnergyDataUnavailableException;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.CancelBookingUseCase;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.CreateBookingUseCase;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.FindBestChargingWindowUseCase;
+import com.jakubstaniszewski.evcharging.backend.application.port.in.FindSmartChargingWindowUseCase;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.GetChargerScheduleUseCase;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.GetChargersUseCase;
 import com.jakubstaniszewski.evcharging.backend.application.port.in.GetEnergyMixUseCase;
@@ -73,6 +75,9 @@ class BookingControllerWebMvcTest {
 
     @MockitoBean
     private FindBestChargingWindowUseCase findBestChargingWindowUseCase;
+
+    @MockitoBean
+    private FindSmartChargingWindowUseCase findSmartChargingWindowUseCase;
 
     @Test
     void shouldReturnCreatedWhenBookingRequestIsValid() throws Exception {
@@ -187,5 +192,45 @@ class BookingControllerWebMvcTest {
         mockMvc.perform(get("/api/energy-mix"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.title").value("External Energy Data Unavailable"));
+    }
+
+    @Test
+    void shouldReturnSmartChargingWindowEndingBeforeDeadline() throws Exception {
+        Instant deadline = Instant.parse("2026-12-01T07:00:00Z");
+        when(findSmartChargingWindowUseCase.findBestWindowBefore(3, deadline))
+                .thenReturn(new ChargingWindowResult(
+                        Instant.parse("2026-12-01T03:30:00Z"),
+                        Instant.parse("2026-12-01T06:30:00Z"),
+                        78.5,
+                        false
+                ));
+
+        mockMvc.perform(get("/api/charging-window/smart")
+                        .param("hours", "3")
+                        .param("deadline", "2026-12-01T07:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startTime").value("2026-12-01T03:30:00Z"))
+                .andExpect(jsonPath("$.endTime").value("2026-12-01T06:30:00Z"))
+                .andExpect(jsonPath("$.cleanEnergyPercentage").value(78.5));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenSmartWindowDeadlineIsMissingOrMalformed() throws Exception {
+        mockMvc.perform(get("/api/charging-window/smart").param("hours", "3"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/charging-window/smart")
+                        .param("hours", "3")
+                        .param("deadline", "tomorrow-morning"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenSmartWindowHoursOutOfBounds() throws Exception {
+        mockMvc.perform(get("/api/charging-window/smart")
+                        .param("hours", "7")
+                        .param("deadline", "2026-12-01T07:00:00Z"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Parameter Validation Failed"));
     }
 }
