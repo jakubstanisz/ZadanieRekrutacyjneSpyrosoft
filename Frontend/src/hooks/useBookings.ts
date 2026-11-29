@@ -3,6 +3,7 @@ import { ApiError } from '../api/apiClient';
 import { cancelBooking, createBooking, fetchMyBookings } from '../api/bookingApi';
 import type { CreateBookingPayload } from '../api/types';
 import { useToast } from '../context/ToastContext';
+import { celebrateBooking } from '../utils/celebrate';
 
 function resolveFriendlyBookingError(error: unknown, fallbackTitle: string): { title: string; description: string } {
   if (error instanceof ApiError) {
@@ -45,6 +46,7 @@ export function useCreateBookingMutation() {
         title: 'Rezerwacja potwierdzona',
         description: `Zarezerwowano ${created.chargerName} na ${created.durationHours} h.`,
       });
+      celebrateBooking();
     },
     onError: (error) => {
       const msg = resolveFriendlyBookingError(error, 'Nie udało się utworzyć rezerwacji');
